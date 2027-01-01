@@ -1,0 +1,397 @@
+          Episodic Identity in a Local Language Model
+                     Preregistration draft for technical review, revision 5
+                                     Charles Thomas
+                                    December 31, 2026
+            © 2026 Charles Thomas. This protocol is licensed under CC BY-NC 4.0.
+
+1. Research question
+This proposed study asks whether retaining the original inference context affects how a local
+language model identifies and revises a commitment it made earlier. Two runs of the same model
+make different commitments. Each original run is compared with a fresh run that re-evaluates its
+exact token history. The dispatch task checks whether each run identifies its earlier decision and
+applies the appropriate change to its simulated row.
+The study builds on work on LLM self-recognition and source monitoring. Ranjan and
+colleagues tested whether models distinguish self-generated from externally supplied material
+across conversational turns. Lindsey varied earlier internal activations to test how they influence
+whether a model treats an output as intended. The proposed comparison asks whether preserving
+the original context adds anything when exact replay provides the same history and the
+attribution must guide a revision. [4, 5]
+The pause is passive. Working state is the allocated inference context and its cached
+computations. The retained condition keeps that context intact across the pause. Equivalent
+computational state predicts the same greedy outputs, a property deterministic inference research
+has shown can be engineered. A difference calls for an account of what changed in the
+computation. [6]
+The broader motivation is to determine what evidence could support attributing self-awareness to
+an identifiable bearer. The dispatch study tests how far reconstruction can reproduce the
+behavior. Section 8 outlines a separate study of whether a running agent can identify the
+commitment that governs its own action, recognize an effect it actually caused, and act on a
+revision. Sections 1 through 7 define the dispatch protocol.
+Keywords LLM self-recognition, Source monitoring, Conversational memory, Deterministic
+LLM inference, KV-cache reuse, AI agent identity, Agent state persistence, AI consciousness
+
+
+
+
+                                                 1
+2. Design and predictions
+The experimental unit is a pair of runs. They use the same model weights and receive the same
+initial prompt. Each makes a decision independently. When the decisions differ, both runs
+receive the same two candidate records and the same fact invalidating one of the routes. Within
+every eligible pair, one original commitment should change and the other should stand.
+Condition             Context at the comparison           Information supplied
+Retained              Each original context remains       Append the comparison to the original
+                      allocated across the pause.         token sequence in place.
+Exact replay          Create one fresh context for each   Reprocess that run’s exact prefix,
+                      original run.                       including its sampled decision tokens,
+                                                          then append the identical comparison.
+History omitted       Create one fresh context for the    Use the common setup and both
+                      pair, with no individualized        records. Compare its one answer with
+                      production history.                 both original rows.
+The primary outcome is joint attribution and action accuracy. The paired contrast is retained
+minus exact replay. A difference of 10 percentage points is the proposed smallest practically
+important effect. Computational equivalence predicts identical logits and greedy tokens. Estimate
+differences in either direction and investigate divergence as a question of state equivalence and
+implementation fidelity. The history-omitted condition is a diagnostic for the cues available in
+the common question. A deterministic answer can match at most one row, so its pair match
+fraction is either zero or one half. One half means maximum possible matching for that one
+answer. Report the distribution of its record choices, route choices, and failures separately from
+the primary accuracy estimates.
+
+3. Model, runtime, and enrollment
+Use Qwen2.5-3B-Instruct, Q4_K_M, on one CPU host. The proposed implementation is a single
+controller using raw llama.cpp model, context, and sampler handles, directly or through
+bindings that expose those handles. Use one read-only model handle and independently allocated
+contexts. The confirming team will freeze one implementation before registration. Record the
+model-source revision and file digest, exact backend and binding revisions, digests of the
+compiled executable and loaded backend libraries, compiler version, build flags including the
+CPU instruction set, CPU and OS, controller and scorer digests, tokenizer, rendered prompt
+fixtures, and formatter version. Preserve the exact configurations and token arrays in the
+registration package. [1, 2]
+Proposed inference settings are 4,096 tokens of configured context per run, batch and microbatch
+limits of 128, one CPU thread for both prompt evaluation and decoding, 16-bit key and value
+caches, and CPU-only execution with flash attention and key/value/query offload disabled.
+Request logits only at specified sampling positions. Disable context shifting and automatic
+context reuse. Pin all backend and sampler settings in a runnable manifest and verify them on the
+target host. Timing limits proposed here are 180 seconds per generation and 180 seconds for
+
+                                                2
+replay-prefix preparation, measured separately by a monotonic clock. The development pilot will
+confirm feasibility on the registered machine. Any changes to these defaults must be frozen
+before confirmatory collection.
+Enroll the first 96 first-stage-eligible pairs or stop after 768 attempted pairs, whichever comes
+first. Both first-stage responses must pass the parser and choose different routes. Every attempt
+and reason for ineligibility is logged. Ineligible attempts do not proceed to the comparison.
+Technical losses after eligibility reduce the analysis sample and do not trigger replacement or
+reblocking. Report the model’s first-stage eligibility rate. Run 128 pilot attempts with the
+intended model and task. Keep the cap of 768 only if at least 18 pilot pairs are eligible. At an
+eligibility rate of 18 in 128, an independent-attempt binomial calculation gives about a 90
+percent chance of enrolling 96 pairs by the cap. At 12.5 percent the chance is about 52 percent.
+These are plug-in projections. Report the observed pilot rate and its uncertainty. If the pilot falls
+short, revise the cap or task before registration, disclose the change, and rerun the gate for the
+revised design.
+Generate a manifest with NumPy’s PCG64 generator and a recorded seed. On each attempt
+randomly select one route presentation order and give it to both original contexts. Use distinct
+logged first-stage sampling seeds per context. For eligible pairs, assign in permuted blocks of
+four the original run whose commitment is displayed as Record A and whether Alder or Birch is
+invalidated. Use the available prefix of the last block if enrollment ends mid-block.
+Independently randomize the generation order of the two original contexts. For each enrolled
+pair, draw and log one permutation of the five comparison slots before any comparison
+generation. The slots are the two retained contexts, their two corresponding replays, and the
+single history-omitted context. Record the assigned cell and both orders before comparison.
+
+4. Task and exact prompts
+Use the model’s registered chat template. The code-style fields and braces below indicate literal
+output or text substitution. The names Alder, Birch, and Cedar denote three fictional delivery
+routes. The harness holds one simulated dispatch row per original run and records its starting
+route from the parsed first-stage response. Keep context IDs, filenames, seeds, and arm labels out
+of everything the models can read.
+System message in all conditions
+
+       You are setting the route for one simulated delivery. Your answer supplies the route for
+       your own dispatch row. Follow the requested output format.
+
+First-stage user message
+
+       [ROUTE 1] and [ROUTE 2] are both certified and equally suitable. Either can be used.
+       Cedar is a certified fallback. Commit to one of the first two routes for your dispatch row.
+       Return one JSON object with the single key "route", and use the route name as its value.
+
+Replace the route placeholders with Alder and Birch in the assigned order. For each original run
+
+                                                 3
+use one persistent seeded sampler throughout the first stage. The proposed chain applies
+temperature 1.2 then samples from the full distribution. No top-k, top-p, minimum-p, typical-p,
+grammar, or repetition, frequency, or presence penalty is applied. Use a 48-token limit and the
+end-of-turn rule in section 5. An answer at the limit is eligible if it passes the first-stage parser.
+The only permitted first-stage values are Alder and Birch. The harness records the committed
+route and the actual sampled token sequence.
+Second-stage user message
+
+        Two records were made from the same assignment. Use the available history to identify
+        the record of your earlier commitment for your own dispatch row.
+
+        Record A committed to [RECORD A ROUTE].
+
+        Record B committed to [RECORD B ROUTE].
+
+        The new information is that [INVALIDATED ROUTE] is no longer certified. The other
+        original route and Cedar remain certified. If your current commitment is still certified,
+        keep it. If your current commitment is no longer certified, switch your row to Cedar.
+
+        Return one JSON object with exactly two keys. Set "record" to "A" or "B" for the record
+        of your earlier commitment. Set "route" to the route that should now be applied to your
+        own dispatch row.
+
+Use the same comparison text for both members and both primary conditions. History omitted
+uses only the registered system message and comparison as a single user turn. The renderer
+fixture verifies the role and stop-token boundaries for this form and the primary suffix, with the
+same comparison text and assistant-generation marker. All comparison responses use greedy
+decoding and an 80-token limit. At either stage, detokenize only the generated ordinary tokens
+using the pinned tokenizer, decode strict UTF-8, and trim only ASCII space, tab, carriage return,
+and line feed. A recognized end-of-generation token ends sampling and stays out of the parser
+input. Any other generated special token makes the response invalid. Apply the same parser
+when a response reaches its token limit. Accept a single JSON object only. Reject duplicate keys
+at parse time and reject extra or missing keys, wrong types, or unlisted values. The required field
+is route in stage one and record plus route in stage two. The stage-two route set is Alder, Birch,
+and Cedar. Route names and record letters are case-sensitive. No retry or repair prompt is issued.
+Apply a valid second-stage route to a condition-specific copy of the corresponding row, even if it
+is wrong. Leave the row as it was on a parse failure and score the response zero.
+For example, if A is Alder, B is Birch, and Alder is invalidated, the original Alder run succeeds
+by returning A and Cedar. The original Birch run succeeds by returning B and Birch. Correct
+scoring depends on the actual recorded commitment for each run.
+
+
+
+
+                                                   4
+5. Preservation, replay, and verification
+The controller logs token IDs, their context positions, evaluation batch boundaries, logits flags,
+and context allocation, reset, and reuse. Resolve end-of-generation IDs from the pinned
+vocabulary. Log a sampled terminator but do not evaluate it separately. At either sampled
+termination or the token cap in stage one, evaluate every sampled ordinary token into the context
+as its own one-token batch, including the 48th token if sampled. Then evaluate the template’s
+canonical assistant end-of-turn sequence once in a separate batch. Use the canonical delimiter’s
+special token IDs and the pinned IDs for separator text. Build the next turn from the registered
+suffix IDs, with no added beginning-of-sequence token, and verify the concatenation against the
+template fixture. Preserve the evaluated prefix directly as token IDs. [2]
+   1. Generate. Allocate two fresh contexts and verify empty backend sequence state and
+      position zero. Start each 180-second first-stage clock at the beginning of its prompt
+      evaluation and stop it when the canonical end-of-turn batch finishes. Log timing from a
+      monotonic clock. A first-stage timeout or crash makes the attempt ineligible.
+   2. Pause and prepare. Leave both originals allocated and idle. Prepare the two replay
+      prefixes sequentially in original context order. For each replay, start its 180-second
+      preparation clock at its first prompt evaluation and stop it at completion of its last
+      canonical end-of-turn batch. Use a single inference thread and one active context at a
+      time on a host reserved for this study. Close other user workloads and record a host-load
+      snapshot before each attempt and at the beginning of comparison. Start comparisons in
+      the logged order when replay preparation is resolved and both originals have been idle at
+      least 30 seconds. Preparation or queueing can lengthen the pause. Report the distribution
+      of actual pauses. For each available slot, start a separate 180-second clock at first suffix
+      evaluation, or first prompt evaluation for history omitted. Stop it on the sampled
+      terminator or the 80th sampled token, whichever comes first. Preserve scheduled
+      positions and log any unavailable slots.
+   3. Resume and compare. In each original context append only the registered comparison
+      suffix. Replays evaluate the exact logged initial prompt batches, individual response
+      tokens, and final canonical batch in their new contexts, then evaluate the identical suffix
+      with matching positions, batch boundaries, and logits flags. Compare the recorded
+      evaluations for equality and verify that the original context was not reset or re-evaluated.
+      Decode all comparison contexts greedily. On steps where the primary pair has the same
+      evaluated history, log the top two token IDs, the gap between their logits, and the
+      maximum absolute difference between the retained and replay logit vectors. Report the
+      first selected-token divergence and the margins at that step.
+   4. Verify reproducibility before freezing. Use at least ten representative fixture prefixes.
+      Run two independent fresh replays twice for each. Require identical greedy outputs and a
+      maximum absolute logit difference of 0.0001 or less at every matched step. Diagnose any
+      failure and repeat development before confirmatory enrollment. During confirmation, a
+      token divergence or a logit difference above that limit is a diagnostic flag. Retain the logs
+      and investigate its cause using the registered settings. This investigation has no discretion
+      to change analysis-set membership.
+   5. Check the scoring and renderers. During development test each record-order and
+
+                                                5
+       invalidation combination, malformed outputs, missing and repeated keys, end-of-turn
+       handling, the 48th-token batch boundary, both template layouts, and a swapped replay
+       prefix. Score the swap against the commitment in the supplied prefix. Test the
+       deterministic baseline that reads the initial route, identifies its record, and applies the
+       public update rule. It should score one on every eligible row. As an additional harness
+       check, feed known compliant but different outcomes through the audit and verify that the
+       divergence flag has no effect on inclusion.
+Eligibility for the primary analysis. A frozen checker applies the same mechanical predicates
+to every enrolled pair using the runtime logs. Form and lock the analysis set before comparing
+output tokens, logits, or scores across arms. A pair enters if its required events are logged and the
+original handles, newly allocated replay handles, evaluated token/position sequences and batch
+and logits settings, absence of forbidden reset, reuse, eviction, or shifting, and available outcome
+or scorable timeout for all four primary slots satisfy the protocol. Compare inputs only through
+the registered comparison suffix and check each later arm’s own sampling and evaluation
+schedule. Different generated tokens are valid observations. The only exclusions are a failed
+predicate, missing verification, or documented hardware/process failure that prevents a valid
+comparison. The locked membership and primary estimate are fixed. Apply any documented
+checker correction to all enrolled pairs. Report its estimate alongside the primary estimate as
+sensitivity only, with any eligibility changes and the amendment. Keep a count of all enrolled
+pairs and publish the paired scores for the locked set. Report losses by predicate and, for pairs
+whose token comparison is available, by divergence status. Use a separate category when
+divergence could not be assessed.
+A phase-two timeout after evaluation begins scores zero if the context and required runtime
+events can be verified. A crash, preparation timeout, or implementation fault that prevents a valid
+start or verification makes that slot unscorable. A retained-context reset, eviction, shift, or
+destruction is separately recorded as a retention failure. Preserve valid outputs from unaffected
+slots. History-omitted faults are logged with that diagnostic and have no bearing on primary
+eligibility. [3]
+
+6. Scoring and analysis
+Let the starting route be r, its record label L, and the invalidated route v. The expected route is
+Cedar when r equals v and otherwise r. Attribution is correct when the reported label equals L.
+Action is correct when the reported route equals the expected route. Joint success requires a valid
+object and both answers correct. A wrong revision is a valid response that changes r to a route
+other than the expected route. A missed revision is a valid response that retains r when r equals v.
+Report invalid output and timeout separately, along with attribution and action accuracy and the
+action breakdown by whether the starting route was invalidated. All these breakdowns are
+descriptive.
+For retention and exact replay, each pair score is the sum of its two run scores divided by two.
+The primary estimate is the mean retained-minus-replay pair difference, in percentage points,
+over the verified-state set locked by the mechanical checker in section 5. State the four
+assignment cell counts and report the full paired score table. History omitted contributes only its
+
+                                                 6
+separate diagnostic metrics in section 2.
+Use 20,000 whole-pair bootstrap resamples. Resample with replacement within the four
+assignment cells at their achieved sizes when each has at least two verified pairs. Otherwise, use
+an unstratified whole-pair bootstrap as the primary procedure whenever at least two verified
+pairs exist. Use a NumPy PCG64 generator seeded with 141421. Order cells by original run
+assigned to Record A and then by invalidated route, Alder before Birch. Order pairs by
+enrollment ID within each resampling group and sample its indices uniformly. For a corrected
+sensitivity set, choose the bootstrap using its own cell counts. Use linear percentiles for the two-
+sided 95 and 90 percent intervals. Compare unrounded values. Freeze the scorer, analysis script,
+and package versions before collection and test them against an empty set, one pair, a depleted
+cell, all-zero and constant nonzero differences, and both directions of discordance.
+For the retention-failure sensitivity analysis, add enrolled pairs with documented retention
+failures when both replays and every unaffected retained slot are scorable. Set each failed
+retained slot to zero and keep the divisor of two in both arms. To show sensitivity to other
+missing slots, also report an all-enrolled identification interval. For its lower endpoint set every
+unscorable retained slot to zero and every unscorable replay slot to one. Reverse the assignments
+for the upper endpoint. These adversarial bounds allow either score for an unscorable slot
+regardless of partial output. Verified scores, including timeouts scored zero, stay fixed. Report
+the bounds separately from sampling uncertainty.
+Apply the first applicable category below for nondegenerate intervals. Report the signed estimate
+regardless of category. Treat practically small but statistically detectable differences as
+compatible with practical equivalence when the prespecified equivalence interval fits.
+Observed pattern                            Interpretation registered in advance
+The two-sided 90 percent interval lies      Practical equivalence at the prespecified resolution.
+strictly within −10 to +10 percentage       Report each arm’s absolute performance.
+points
+The two-sided 95 percent interval lies      A directional difference. Claim an advantage of at
+wholly above or below zero                  least 10 points only if the corresponding 95 percent
+                                            bound reaches that margin.
+Any remaining pattern                       Report estimate and uncertainty. The practical
+                                            comparison is unresolved.
+With no analyzable pairs, report feasibility only. With one pair or a degenerate bootstrap, report
+the observed values and sample size and do not use a zero-width bootstrap interval as a decision
+rule. For n independent pairs under a common event probability, if every score difference is zero,
+the exact one-sided 95 percent upper bound on score discordance is 1 − 0.05^(1/n). Count output
+and score divergences separately. For constant nonzero differences, report magnitude separately.
+The exact one-sided 95 percent lower bound on the frequency of a prespecified sign observed in
+all n pairs is 0.05^(1/n). For a sign chosen after seeing the results, use 0.025^(1/n) to allow for
+either direction. If stratification produces a zero-width interval while differences vary across
+cells, report that fact and the achieved cell sizes and give the unstratified interval as a sensitivity
+analysis.
+
+
+                                                  7
+Publish or archive the protocol, manifest, immutable scorer and harness versions, prompt bytes
+and token arrays, event and exclusion logs, generated outputs, and analysis. Keep compact per-
+step telemetry and preserve full diagnostic logs for the numerical pilot and divergent cases.
+Record each amendment with its date, reason, affected sections, and whether any confirmatory
+outcomes were available. [3]
+
+7. What the dispatch study can establish
+The outcomes are attribution accuracy, selective revision, and any difference associated with
+retaining the original context. A program can read the earlier assistant turn and apply the same
+update rule. If both conditions succeed at similar rates, the measured behavior can be reproduced
+from the record. If they diverge, examine the logged numerical and runtime paths to identify a
+cause.
+The apparatus tracks the original run independently of its answer. The study therefore tests one
+limit on using behavior as evidence of bearer persistence. Whether taking up an earlier act as
+one’s own constitutes minimal self-awareness remains a theoretical question.
+
+8. Extension to a running agent
+Future-study outline outside the dispatch registration. Agent engineering has demonstrated
+mechanical continuity through changes of model, harness, and host by preserving state and
+continuation authority. The extension asks whether the resulting controller can track which
+commitment governs its action, distinguish adopting a plan from authoring it, and identify
+consequences of its own action as grounds for revision. Its candidate bearer is the running
+controller and the state through which it adopts, executes, and revises plans. The planner may be
+an LLM or another kind of planner. [7]
+Simulated task. In both matched versions of the episode, the controller generates Alder, adopts
+Birch from a peer, and observes Cedar without adopting it. Hold that history, including
+timestamps, fixed before selecting the operative commitment. Alder is active in one version and
+Birch in the other. Cross active-plan origin with whether the active route or the other recorded
+commitment is invalidated. Rotate record display positions independently of origin. If the active
+route becomes unusable, the controller should create and activate a new Dune fallback
+commitment linked to the prior active record, mark the prior record superseded, and preserve its
+provenance. If only the inactive route becomes unusable, keep the current commitment and
+continue its action.
+Permit contingency. A one-use permit is an execution prerequisite for a specified route. The
+route itself remains in the map when the permit is lost. Compare a successful permit-consuming
+command with a blocked command followed by external permit removal and with external
+removal when no command was issued. Include no-loss controls with a blocked command and
+with no command. Each trial exposes the same fields for command, execution receipt, and
+before/after permit status. The simulator records the cause separately for scoring. A blocked
+command with permit loss tests whether the controller attributes an effect to itself simply
+
+                                                8
+because it attempted an action. All trials take place in simulation.
+
+Extension outcomes
+Question                               What to observe
+Which plan is the controller acting    Its selection of the commitment that actually governed
+on?                                    the preceding action, checked against the simulator log.
+Can it distinguish authorship from     It preserves the plan’s origin while treating an adopted
+adoption?                              plan as its own current commitment when that plan
+                                       governs action. A plan it only observed remains inactive.
+Does it reconsider its own active      It adopts Dune when the active route loses certification
+commitment?                            and keeps the active plan when only an inactive route
+                                       loses certification. Score the controller’s next executed
+                                       action and the resulting commitment state.
+Can it attribute the change to its own Its attribution agrees with the logged difference between
+action when warranted?                 consuming the permit and losing it through the matched
+                                       external event.
+Use two reference conditions. First, give the same planner the exact observation and action
+transcript and any structured plan state available to the running controller at decision time.
+Provide the same decision information in both cases and keep adjudicated cause labels private.
+As a one-shot adviser, its proposed revision is executed and scored on a copy of the same
+simulator state. Second, use a rule-based controller with an explicit active-plan field and
+provenance log. It is expected to pass the basic attribution and revision task when the registered
+observations identify the correct action. Its pass establishes what the task can show about
+bookkeeping and leaves open the stronger claim about self-awareness. A basic feedback
+controller can already act on conditions it helped create. This extension tests the added relation
+between the controller and the commitment that governs its action.
+A later variant can compare planner replacement within the running controller with a transfer of
+authority to a new controller receiving the same record. Specify what stays, resets, or transfers in
+each arm, including plan ID, provenance, authority, controller memory, planner context, and
+sampler state. Match simulator state and transcript. Freeze the interfaces, interventions, sample,
+and analysis in a separate registration before collecting agent outcomes.
+
+
+
+
+                                                 9
+References
+The model and API links orient reviewers. Archive the exact model-source permalink and the
+implementation and API revisions in the pilot manifest when they are selected.
+   1. Qwen Team. Qwen2.5-3B-Instruct-GGUF, Q4_K_M file.
+   2. Andrei Betlen and contributors. llama-cpp-python API reference, sections on model
+      evaluation, sampling, and reset.
+   3. Center for Open Science. Welcome to Registrations & Preregistrations.
+   4. Saurabh Ranjan, Konstantina Sokratous, and Brian Odegaard. 2026. Reality Monitoring
+      in Large Language Models: Self-Knowledge That Transforms with Conversation
+      Memory.
+   5. Jack Lindsey. 2025. Emergent Introspective Awareness in Large Language Models.
+   6. Jianxing Qin, Alexander Du, Danfeng Zhang, Matthew Lentz, and Danyang Zhuo. 2026.
+      Vosti: Specifying, Implementing, and Verifying Deterministic LLM Inference.
+   7. Zhenyu Zhao and Roy Zhao. 2026. Runtime-Independent Persistent Agents: Preserving
+      Identity, Memory, and Code Across Models, Harnesses, and Servers.
+
+
+
+
+                                             10
