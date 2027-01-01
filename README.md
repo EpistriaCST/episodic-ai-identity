@@ -8,7 +8,7 @@ Two runs of the same model make different commitments in a simulated dispatch ta
 
 Charles Thomas · Revision 5 · December 31, 2026
 
-[Read the protocol](https://github.com/EpistriaCST/episodic-ai-identity/blob/ec99e233ca8a9b6ff20485df0dfe42cd4ea641fb/Episodic-Identity-Preregistration-Rev5.txt) (plain text) · [Zenodo DOI](https://doi.org/10.5281/zenodo.25858099)
+[GitHub review copy (Revision 5, plain text)](https://github.com/EpistriaCST/episodic-ai-identity/blob/ec99e233ca8a9b6ff20485df0dfe42cd4ea641fb/Episodic-Identity-Preregistration-Rev5.txt) · [Zenodo deposit (Rev 0)](https://doi.org/10.5281/zenodo.25858099)
 
 Revision 5 is a preregistration draft for technical review. It specifies reproducibility and feasibility checks before the confirmatory study. The proposed setup is one CPU host running Qwen2.5-3B-Instruct with `llama.cpp`. Section 8 outlines a future experiment with a running agent.
 
